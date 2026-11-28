@@ -1,5 +1,7 @@
 # G09 (QanoonArena A3): where things stand
 
+> **Update 29 Nov:** the current plan, split and next steps are in `docs/WORKPLAN.md`. This file is the Step 1 history.
+
 For: Areej (group leader). From: Armish. Read this first. It covers what's done, where every file is, and what you need to do next.
 
 ## Our group

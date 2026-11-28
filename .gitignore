@@ -11,3 +11,7 @@ data_sft*.jsonl
 report/*.aux
 report/*.log
 report/*.out
+
+# smoke-gate runs are re-created by CI and the pre-push hook; only the accepted scores are committed
+results/*_smoke_*
+!results/accepted_smoke.json
