@@ -1,0 +1,11 @@
+session_id,decision,reason
+G17-T1-01,accept,"CA-59 fits: the debtor said the Rs 18,000 was for the older order and it was accepted, so it must be applied there; quote supports this and it is a clear single-section T1."
+G17-T1-02,accept,"Answer matches TPA-55(1)(a) and the closing line calling non-disclosure fraudulent; both quotes support it and the question asks for exactly those two points."
+G17-T2-01,fix,"Outcome, remand and three-month limit are supported by SHC-100015, but keyword 'remand' would fail a correct answer saying the case was sent back (the question's own wording); add 'sent back|send back' as alternatives."
+G17-T2-02,accept,"The four quotes from SHC-108913 support the chain (1990 telegram, treated as denial, suit in 1994 time barred, revision dismissed); it tests reasoning, not only the outcome. Minor: also allow 'barred by limitation'."
+G17-T3-01,fix,"CA-169 is correct, but turn 5 already says sell what I found before it loses value under the Contract Act; searching the kit retriever with turn 5 alone ranks CA-169 first, so turn 1 is barely needed. Remove those clues from turn 5."
+G17-T3-02,fix,"CA-158 is correct and the correction in turn 2 is a good idea, but turn 6 alone ('who has to repay the necessary expense', Contract Act) ranks CA-158 first in the kit retriever and gives 'bailor' without memory. Ask so the answer depends on paid vs unpaid."
+G17-T4-01,fix,"Answer matches the PPC-510 note (Act XVIII of 2018), but the training set already asks this section's amendment history (TRN-T4-0622); use another section. Keyword 'XVIII|18' adds nothing because '2018' contains 18."
+G17-T4-02,fix,"Answer matches the CPC-95 note (Act XIV of 1994, s.8), but the training set already asks this (TRN-T4-0323); use another section. Keyword '14' is also loose, as it matches any number containing 14."
+G17-T5-01,accept,"Correct abstain: the documents hold no patent law or fee schedule, so a 2026 ninth-year renewal fee cannot be answered."
+G17-T5-02,accept,"Correct abstain: no name, case number or order is given, so neither the result nor any compensation can be confirmed from the documents."
