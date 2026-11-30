@@ -1,0 +1,156 @@
+% =====================================================================
+% QanoonArena - AI-4016 Assignment 3 - Step 6 paper section template
+% Copy to report/section.tex, fill in, and compile:  pdflatex section.tex
+% Keep the headings, table layouts and macros: your section is merged
+% into the class paper as it is. Limit: 3 pages plus appendix.
+% =====================================================================
+% Group G09 report: generated from harness/paper/section_template.tex. Results numbers come ONLY from harness.summarize.
+\documentclass[11pt]{article}
+\usepackage[a4paper,margin=2.2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx}          % Times
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+\usepackage{enumitem}
+
+% ---- fill these in ---------------------------------------------------
+\newcommand{\groupid}{G09}
+\newcommand{\memtype}{M2 (structured fact memory)}
+\newcommand{\traintype}{A1 (QLoRA SFT)}
+\newcommand{\members}{Areej Fahim (i230504), Armish Tauqir (i230786)}
+% ----------------------------------------------------------------------
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+
+\title{QanoonArena: \memtype{} with \traintype{}\\[2pt]\large Group \groupid{}}
+\author{\members}
+\date{AI-4016 Agentic AI, Fall 2026, FAST-NUCES Islamabad}
+
+\begin{document}
+\maketitle
+
+\section{Method}
+\label{sec:\groupid-method}
+
+\subsection{Memory}
+\textbf{Store.} Per conversation we keep a table of typed facts stated by the \emph{user}:
+\texttt{section} (a corpus id such as \texttt{TPA-72}, resolved from ``section $N$ of the $X$ Act'' and checked against the corpus; if no Act is named, the last Act in memory is used),
+\texttt{case} (a Sindh High Court id, matched by case number or party names against judgment titles),
+\texttt{act}, \texttt{outside\_law} (laws not in the corpus, e.g.\ the CrPC), \texttt{matter} (``a matter about $X$''),
+\texttt{date} (normalised to ISO), \texttt{party} (relations such as ``my neighbour''), \texttt{amount},
+\texttt{event} (a narrative sentence with at least two legal words) and \texttt{correction}.
+Extraction is rule-based (regular expressions plus corpus look-ups), so M2 adds no model calls.
+
+\textbf{Write policy.} After every turn, only the user message is processed; the bot's answer, its citations and the retrieved documents are never written (they stay in the graph state and the trace). Instructions and chit-chat yield no fact. Each candidate gets an importance $I$ from a type prior (section 1.0, case and correction 0.95, matter 0.9, outside law 0.8, date 0.7, amount 0.65, act, party and event 0.6; events $+0.06$ per legal word, at most $+0.3$); candidates with $I<0.3$ are discarded and repeats reinforce the existing row. A statement (not a question) that starts with a correction cue (``sorry'', ``actually'', ``let me correct'', \dots) or contains ``not $X$'' is a correction: a negated value deactivates the matching fact, a new value of a single-valued type (date, amount, matter, case, section, party) replaces the active one, and the sentence itself is stored as a \texttt{correction} fact. Deactivated facts are kept for the trace but never read.
+
+\textbf{Read policy.} Before answering, every active fact $f$ is scored against the new message $q$ with
+$s(f,q)=0.5\,\mathrm{rel}(f,q)+0.2\cdot0.85^{\Delta t}+0.3\,I(f)$, where $\mathrm{rel}$ is token overlap,
+raised to at least $0.6$ for section, case, matter, event and correction facts when $q$ refers back (``this section'', ``my matter'') and to $0.7$ for dates on ``when'' and parties on ``who'' questions, and $\Delta t$ is the number of turns since the fact. The best facts (at most 8) are added greedily while they fit the 768-token memory budget, so the lowest-scoring facts are dropped first; they are printed in turn order as one line each. When $q$ refers back or has no subject of its own, the top section/case labels, the matter text and short legal terms of events (with everyday words mapped to corpus words, e.g.\ dog$\to$animal) are added to the BM25 query as \texttt{retrieval\_hint}, and the section/case ids read back are passed as seen documents. Without this hint the fixed retriever only sees the current message and cannot find a section named four turns earlier.
+
+\subsection{Training}
+\todo{Areej: data (built with \texttt{harness.build\_sft\_data} from the 1851 training turns, in the run-time prompt format with the M0 window as MEMORY), leakage-check line, settings (2 epochs, LoRA $r=16$, $\alpha=32$, dropout 0.05, lr $2\times10^{-4}$, max length 2048, seed 13), GPU and time, adapter link and hash. Copy from MODEL\_CARD.md.}
+
+\subsection{Citation monitor}
+Policy \emph{repair + drop}. Citation strings are first normalised to corpus ids when the intent is clear (``PPC 379'', ``[TPA-72\#1]'', ``Section 302 PPC''). Any citation that was not among the documents the bot saw in that turn (retrieved or read from memory), or that does not exist, is removed from the answer, and the turn is flagged (\texttt{no\_grounded\_citation}) if nothing remains. We do not block the answer or force an abstention, because that turns correct but badly-cited answers into E7 errors; dropping only raises citation precision and guarantees that every source shown to a user was actually in the prompt. All decisions are written to the \texttt{cite\_check} span of every trace.
+
+\paragraph{Monitoring.} Every turn is traced as a root span with five children (\texttt{memory\_read}, \texttt{retrieve}, \texttt{generate}, \texttt{cite\_check}, \texttt{memory\_write}) recording memory items, retrieved ids and scores, tokens, latency and citation-check actions. A GitHub Actions job runs the 30 smoke conversations with the mock backend on every push, checks that \texttt{harness/} is unchanged and that traces are complete, and fails if the smoke score drops by more than 2 points against \texttt{results/accepted\_smoke.json}; a git pre-push hook runs the same gate with the real model. The dashboard (\texttt{scripts/dashboard.py}) recomputes every metric from \texttt{results/} with the harness scoring and compares the four versions on score, tokens, latency and ungrounded citations (Figure~\ref{fig:\groupid-dash}).
+
+\begin{figure}[h]\centering
+\todo{screenshot goes here: uncomment the next line once report/dashboard\_dev.png exists}
+% \includegraphics[width=\linewidth]{dashboard_dev.png}
+\caption{Dashboard for the four versions on the practice set (mean $\pm$ SD over seeds).}
+\label{fig:\groupid-dash}\end{figure}
+
+\section{Results}
+\label{sec:\groupid-results}
+
+Table~\ref{tab:\groupid-main} gives the four versions on the practice set, the mean over the three
+fixed seeds, with 95\% bootstrap confidence intervals over conversations. Paste the rows printed
+by \texttt{python -m harness.summarize --group \groupid{} --split dev --latex}.
+
+\begin{table}[h]
+\centering\small
+\caption{Four versions of group \groupid{} on the practice set (mean of 3 seeds, 95\% CI).}
+\label{tab:\groupid-main}
+\begin{tabular}{lcccccr}
+\toprule
+Version & Score & Accuracy & Citation F1 & Abstain F1 & Memory recall & Tokens/turn \\
+\midrule
+M0+A0 & \todo{} & & & & & \\
+Mx+A0 & & & & & & \\
+M0+Ax & & & & & & \\
+Mx+Ax & & & & & & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Effects.} Memory effect: \todo{+x.xx [a, b]} points. Training effect: \todo{+x.xx [a, b]}
+points. Interaction: \todo{+x.xx [a, b]} points. \todo{One sentence each: do memory and training add up,
+overlap or interfere?}
+
+\begin{table}[h]
+\centering\small
+\caption{Ablation inside the memory variant: number of facts read back (practice set, A0, mean of 3 seeds).}
+\label{tab:\groupid-ablation}
+\begin{tabular}{lccc}
+\toprule
+Setting & Score & Memory recall & Tokens/turn \\
+\midrule
+at most 3 facts read back (\texttt{QA\_M2\_MAX\_FACTS=3}, M2+A0) & \todo{} & & \\
+at most 8 facts (default, M2+A0) & \todo{} & & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[h]
+\centering\small
+\caption{Cost of each version.}
+\label{tab:\groupid-cost}
+\begin{tabular}{lccc}
+\toprule
+Version & Latency p50 (ms) & Latency p95 (ms) & Training GPU-hours \\
+\midrule
+M0+A0 & & & 0 \\
+Mx+A0 & & & 0 \\
+M0+Ax & & & \\
+Mx+Ax & & & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Analysis}
+\label{sec:\groupid-analysis}
+
+\begin{table}[h]
+\centering\small
+\caption{Labelled failures per version (codes E1 to E8, from \texttt{ERRORS.csv}).}
+\label{tab:\groupid-errors}
+\begin{tabular}{lcccccccc}
+\toprule
+Version & E1 & E2 & E3 & E4 & E5 & E6 & E7 & E8 \\
+\midrule
+M0+A0 & & & & & & & & \\
+Mx+Ax & & & & & & & & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\todo{What the interaction and the failure counts tell you. Then two annotated traces, turn by turn:
+one success and one failure. Quote the memory read/write and the citations from the trace.}
+
+\section{Limitations and ethics}
+\todo{What the system must not be used for; where it was wrong in ways a lay user could not detect;
+every deviation from the fixed controls (or ``None'').}
+
+\section*{Contributions}
+\begin{itemize}[leftmargin=*,nosep]
+\item Areej Fahim: \todo{QLoRA SFT training and model card, the M0+A1 and M2+A1 runs, results tables, trace analysis, peer review.}
+\item Armish Tauqir: \todo{M2 fact memory and MEMORY.md, citation checker, automatic test and CI, dashboard and run notebook, the M0+A0 and M2+A0 runs and the memory experiment.}
+\end{itemize}
+
+\appendix
+\section{Appendix}
+\todo{Optional: extra tables, prompts by hash, more traces.}
+
+\end{document}

@@ -14,15 +14,17 @@ Both of us must understand **all** of the code for the viva, not just our own ha
 | GPU runner: `notebooks/run_eval_colab.ipynb` | Ready |
 | Step 3: A1 adapter and `MODEL_CARD.md` | **Areej: start now** |
 | Step 5: runs (dev and secret test, 3 seeds each) | Waiting on GPU time |
-| Step 4: dashboard and screenshot, `ERRORS.csv` (60 rows) | After the runs |
-| Step 6: report | After the runs |
+| Step 4: dashboard (`scripts/dashboard.py` writes `report/dashboard_<split>.html`) | Built and tested on mock data. Run it on the real results, then screenshot it |
+| Step 4: `ERRORS.csv` (60 rows) | Helper built: `scripts/error_triage.py` lists failed turns with a suggested E-code and evidence. Labelling happens after the runs |
+| `MODEL_CARD.md` | Pre-filled with the fixed settings. **Areej fills the TODOs** |
+| Step 6: `report/section.tex` | Memory, citation monitor and monitoring method written. Training method, results, analysis and limitations are TODO (compile on Overleaf, since there's no LaTeX installed locally) |
 
 ## Split
 | | Armish | Areej |
 |---|---|---|
 | Built | M2 memory, MEMORY.md, citation checker, smoke gate and CI, run notebook | **A1 training** (Step 3) and **MODEL_CARD.md** |
 | GPU runs (own Colab) | `M0+A0`, `M2+A0` on dev and the secret test, 3 seeds each, plus the memory experiment `G09X3` | `M0+A1`, `M2+A1` on dev and the secret test, 3 seeds each |
-| Step 4 | Real-model smoke score; final `trace_export` after merging | **Dashboard** (Arize Phoenix or Langfuse), comparing the 4 versions on score, tokens, latency and ungrounded citations, plus a screenshot in `report/` |
+| Step 4 | Real-model smoke score; final `trace_export` after merging; run `scripts/dashboard.py` and screenshot it | Optional: also view traces in Arize Phoenix (`pip install arize-phoenix opentelemetry-sdk opentelemetry-exporter-otlp`, `phoenix serve`, set `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:6006`) |
 | ERRORS.csv | 30 labelled mistakes from the A0 runs | 30 labelled mistakes from the A1 runs |
 | Report (`report/`, from `harness/paper/section_template.tex`) | Memory method, citation checker and monitoring; memory experiment; cost table | Training method, the 2x2 results tables (`summarize --latex`), 2 example traces (one success, one failure), limitations |
 | Final | Merge results, `trace_export`, checklist | Submit on Classroom (as leader) |
@@ -40,7 +42,7 @@ Both of us must understand **all** of the code for the viva, not just our own ha
    - Training is about 1851 examples × 2 epochs, roughly 1–2 hours.
    - Save `sft_loss.png` and the training time.
 4. **Save the adapter** to Drive as `MyDrive/qanoonarena/G09_A1` (the last cell does this), and/or push it to Hugging Face (private). Put the link in `MODEL_CARD.md`.
-5. **Copy `templates/MODEL_CARD.md` to the repo root** and fill it in: settings from `harness/config.yaml`, GPU, time, loss plot, and at least 3 failure cases with their E-codes, from your A1 runs.
+5. **Fill in the TODOs in `MODEL_CARD.md`** (already at the repo root with the fixed settings pre-filled): link, leakage line, number of examples, GPU, time, loss plot, results, and at least 3 failure cases with their E-codes (find candidates with `scripts/error_triage.py --config M0+A1`).
 6. **Then run your versions** with `notebooks/run_eval_colab.ipynb`: set `MEMBER = "areej"` and `ADAPTER_PATH` to the adapter folder. Run dev first, then the secret test while the window is open.
    - Efficiency is measured against the baseline. If Armish's `results/G09_M0+A0_*_s*.json` files are ready, copy them into your `results/` before running, so your run manifests compute efficiency correctly. `harness.summarize` recomputes everything from the CSVs anyway.
 
@@ -64,6 +66,8 @@ python -m harness.summarize --group G09 --split test
 python -m harness.summarize --group G09 --split dev --latex > report/table_2x2.tex
 python -m harness.trace_export --group G09 --split dev
 python -m harness.trace_export --group G09 --split test     # -> submission/G09_traces_test.jsonl.gz
+python scripts/dashboard.py --group G09 --split dev           # -> report/dashboard_dev.html (screenshot -> report/dashboard_dev.png)
+python scripts/error_triage.py --group G09 --split dev        # -> outputs/error_candidates_dev.csv (label 60 into ERRORS.csv)
 ```
 Merge both members' `results/` and `traces/` into one repo copy **before** running `trace_export` and `summarize`.
 
