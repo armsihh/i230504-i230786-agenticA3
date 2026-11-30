@@ -1,0 +1,142 @@
+% =====================================================================
+% QanoonArena - AI-4016 Assignment 3 - Step 6 paper section template
+% Copy to report/section.tex, fill in, and compile:  pdflatex section.tex
+% Keep the headings, table layouts and macros: your section is merged
+% into the class paper as it is. Limit: 3 pages plus appendix.
+% =====================================================================
+\documentclass[11pt]{article}
+\usepackage[a4paper,margin=2.2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx}          % Times
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+\usepackage{enumitem}
+
+% ---- fill these in ---------------------------------------------------
+\newcommand{\groupid}{G09}
+\newcommand{\memtype}{M2 (structured fact memory)}
+\newcommand{\traintype}{A1 (QLoRA SFT)}
+\newcommand{\members}{Areej Fahim (i230504), Armish Tauqir (i230786)}
+% ----------------------------------------------------------------------
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+
+\title{QanoonArena: \memtype{} with \traintype{}\\[2pt]\large Group \groupid{}}
+\author{\members}
+\date{AI-4016 Agentic AI, Fall 2026, FAST-NUCES Islamabad}
+
+\begin{document}
+\maketitle
+
+\section{Method}
+\label{sec:\groupid-method}
+
+\subsection{Memory}
+M2 keeps one table of typed facts per conversation: section, matter, case detail, Act, date, party and
+amount, each with the turn it was said, an importance weight (1.0, 1.0, 0.8, 0.7, 0.7, 0.6, 0.6) and a status.
+Facts are extracted from the user's message by fixed rules after each answer, with no extra model call.
+Retrieved documents, tool output, bot answers, questions and instructions about the chat are never stored.
+A message containing a correction cue (``sorry'', ``actually'', ``I meant'', ``not X but Y'') marks the replaced
+fact superseded: the named old value if given, otherwise the newest fact of the same type; stored sentences
+quoting a replaced section or date are retired too. Before each answer, active facts are scored
+$0.4\,\mathrm{relevance} + 0.2\,\mathrm{recency} + 0.4\,\mathrm{importance}$ (relevance is word overlap with the
+new message; recency decays by 0.9 per turn). At most 12 facts are placed in the prompt within the 768-token
+budget, lowest score dropped first. The retrieval query receives up to two sections, the matter and the Act
+(case details only when neither a section nor a matter exists).
+
+\subsection{Training}
+QLoRA SFT (4-bit NF4) of Qwen3-4B-Instruct-2507 on 1851 examples built by \texttt{harness.build\_sft\_data};
+the leakage check reported no overlap. Settings from \texttt{config.yaml}: 2 epochs, LoRA $r=16$,
+$\alpha=32$, dropout 0.05, learning rate $2\times10^{-4}$, maximum length 2048, seed 13. Where a prompt and
+answer exceeded 2048 tokens, only the document block was shortened. Adapter: \todo{link and hash}.
+
+\subsection{Citation monitor}
+A citation is ungrounded when the document does not exist or was not shown to the model in that turn.
+Ungrounded citations are dropped if a grounded one remains; if none remains, the answer is replaced by
+``I am not sure'', since nothing the bot saw supports it. Every trace records what was flagged.
+
+\section{Results}
+\label{sec:\groupid-results}
+
+Table~\ref{tab:\groupid-main} gives the four versions on the practice set, the mean over the three
+fixed seeds, with 95\% bootstrap confidence intervals over conversations.
+
+\begin{table}[h]
+\centering\small
+\caption{Four versions of group \groupid{} on the practice set (mean of 3 seeds, 95\% CI).}
+\label{tab:\groupid-main}
+\begin{tabular}{lcccccr}
+\toprule
+Version & Score & Accuracy & Citation F1 & Abstain F1 & Memory recall & Tokens/turn \\
+\midrule
+\input{table_main.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Effects.} \input{effects.tex}
+\todo{One sentence each: do memory and training add up, overlap or interfere?}
+
+\begin{table}[h]
+\centering\small
+\caption{Ablation inside the memory variant (practice set, with adapter A1).}
+\label{tab:\groupid-ablation}
+\begin{tabular}{lccc}
+\toprule
+Setting & Score & Memory recall & Tokens/turn \\
+\midrule
+\input{table_ablation.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[h]
+\centering\small
+\caption{Cost of each version.}
+\label{tab:\groupid-cost}
+\begin{tabular}{lccc}
+\toprule
+Version & Latency p50 (ms) & Latency p95 (ms) & Training GPU-hours \\
+\midrule
+\input{table_cost.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Analysis}
+\label{sec:\groupid-analysis}
+
+\begin{table}[h]
+\centering\small
+\caption{Labelled failures per version (codes E1 to E8, from \texttt{ERRORS.csv}).}
+\label{tab:\groupid-errors}
+\begin{tabular}{lcccccccc}
+\toprule
+Version & E1 & E2 & E3 & E4 & E5 & E6 & E7 & E8 \\
+\midrule
+\input{table_errors.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\todo{What the interaction and the failure counts tell you. Then two annotated traces, turn by turn:
+one success and one failure. Quote the memory read/write and the citations from the trace.}
+
+\section{Limitations and ethics}
+This is a student prototype and must not be used as legal advice or to decide what a person should do.
+Memory extraction is rule based and English only: a correction without a cue word leaves both the old and the
+new fact in memory, and unusual phrasings may not be stored. The citation monitor checks only that a cited
+document was shown to the model, not that it supports the claim, so a wrong answer with a retrieved citation
+looks correct to a lay user. Practice-set memory questions follow a few templates, so results there may
+overstate how well the memory works in free conversation. Practice-set correctness uses keyword matching.
+Training prompts used the M0 memory format. Changes to the fixed controls: none
+(see \texttt{DEVIATIONS.md} for reproducibility notes).
+
+\section*{Contributions}
+\begin{itemize}[leftmargin=*,nosep]
+\item \todo{Areej Fahim: what you built, ran and wrote.}
+\item \todo{Armish Tauqir: what you built, ran and wrote.}
+\end{itemize}
+
+\end{document}

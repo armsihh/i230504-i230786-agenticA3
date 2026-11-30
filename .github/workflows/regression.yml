@@ -15,8 +15,8 @@ jobs:
   smoke:
     runs-on: ubuntu-latest
     env:
-      GROUP: ${{ vars.QA_GROUP || 'G00' }}
-      MEMORY: ${{ vars.QA_MEMORY || 'M0' }}
+      GROUP: ${{ vars.QA_GROUP || 'G09' }}
+      MEMORY: ${{ vars.QA_MEMORY || 'M2' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -40,6 +40,8 @@ jobs:
             [ -e "$f" ] || continue
             python -m harness.validate_sessions "$f" --contrib
           done
+      - name: Memory and citation checks
+        run: python scripts/check_memory.py
       - name: Smoke set, regression gate (mock backend)
         # compares with the "<config>|mock" score you committed in results/accepted_smoke.json
         # (create it once: python -m harness.smoke --group G07 --memory M2 --adapter A0 --backend mock --accept)
