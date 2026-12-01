@@ -23,7 +23,7 @@ Both of us must understand **all** of the code for the viva, not just our own ha
 | | Armish | Areej |
 |---|---|---|
 | Built | M2 memory, MEMORY.md, citation checker, smoke gate and CI, run notebook | **A1 training** (Step 3) and **MODEL_CARD.md** |
-| GPU runs (own Colab) | `M0+A0`, `M2+A0` on dev and the secret test, 3 seeds each, plus the memory experiment `G09X3` | `M0+A1`, `M2+A1` on dev and the secret test, 3 seeds each |
+| GPU runs (own Colab) | `M0+A0`, `M2+A0` on dev and the secret test, 3 seeds each, plus the memory experiment `G09X1` (top-1 fact only) | `M0+A1`, `M2+A1` on dev and the secret test, 3 seeds each |
 | Step 4 | Real-model smoke score; final `trace_export` after merging; run `scripts/dashboard.py` and screenshot it | Optional: also view traces in Arize Phoenix (`pip install arize-phoenix opentelemetry-sdk opentelemetry-exporter-otlp`, `phoenix serve`, set `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:6006`) |
 | ERRORS.csv | 30 labelled mistakes from the A0 runs | 30 labelled mistakes from the A1 runs |
 | Report (`report/`, from `harness/paper/section_template.tex`) | Memory method, citation checker and monitoring; memory experiment; cost table | Training method, the 2x2 results tables (`summarize --latex`), 2 example traces (one success, one failure), limitations |
