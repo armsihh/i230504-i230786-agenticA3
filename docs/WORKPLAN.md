@@ -69,7 +69,7 @@ python -m harness.trace_export --group G09 --split test     # -> submission/G09_
 python scripts/dashboard.py --group G09 --split dev           # -> report/dashboard_dev.html (screenshot -> report/dashboard_dev.png)
 python scripts/error_triage.py --group G09 --split dev        # -> outputs/error_candidates_dev.csv (label 60 into ERRORS.csv)
 ```
-Merge both members' `results/` and `traces/` into one repo copy **before** running `trace_export` and `summarize`.
+Merge every machine's zip **before** running `trace_export` and `summarize`: `python scripts/merge_runs.py zip1.zip zip2.zip ...` copies new files, never overwrites, refuses mock runs, and prints a coverage table (`--status` prints the table only).
 
 ## Final checklist (from the README)
 - [x] `contrib/G09.jsonl` passes the checker; `review/G09.csv` complete

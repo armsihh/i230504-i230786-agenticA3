@@ -52,6 +52,12 @@ Download `secret_test_questions.jsonl` from Drive (`qanoonarena/`) into the `g09
 - If you Ctrl+C in the middle of a run, only that one run is lost. It restarts from zero the next time and its half-written trace is cleaned up automatically.
 - Areej's versions: `--member areej --adapter path\to\adapter_folder`.
 
+## 6b. MEMORY.md evidence (about 1 minute, any time the GPU is free)
+```
+.venv\Scripts\python scripts\memory_examples.py
+```
+This writes `outputs\memory_examples\M2_examples.md` plus its trace. Upload those along with the zip.
+
 ## 7. Hand back
 ```
 .venv\Scripts\python scripts\run_local.py zip --member armish

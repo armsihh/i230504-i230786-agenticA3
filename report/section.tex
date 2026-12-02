@@ -140,8 +140,15 @@ Mx+Ax & & & & & & & & \\
 one success and one failure. Quote the memory read/write and the citations from the trace.}
 
 \section{Limitations and ethics}
-\todo{What the system must not be used for; where it was wrong in ways a lay user could not detect;
-every deviation from the fixed controls (or ``None'').}
+\textbf{Not legal advice.} The system is a student research prototype. It must not be used to decide whether to file a case, sign a contract or plead to a charge, and every answer carries the starter-code disclaimer.
+
+\textbf{Narrow knowledge.} It knows only seven Acts and a sample of Sindh High Court judgments. It has no Code of Criminal Procedure, no Qanun-e-Shahadat, no family law, no Constitution and no Supreme Court precedent, and it only knows the amendment history stated in the section notes. A user who asks ``can I file an FIR?'' gets at best a partial answer, because the procedure law is missing.
+
+\textbf{Errors a lay user cannot see.} (i) Our citation monitor guarantees that every cited id was \emph{in the prompt}, not that the cited text \emph{supports} the claim: a grounded-looking citation can still be the wrong section (E5). (ii) Retrieval is lexical: everyday wording (``someone took my phone'') often retrieves theft \emph{judgments} rather than PPC~378/379, even though M2 kept the facts correctly (an E1 failure our memory cannot fix). (iii) Fact extraction is rule-based: a correction without a cue word (``It was the 5th.'') adds a new fact without retiring the old one, and an \texttt{event} fact keeps its original wording, so a superseded date can still appear inside it (E4 risk). (iv) The adapter was trained on prompts that use the M0 window as memory, so it never saw M2's fact list during training. \todo{Confirm or reject with the interaction term from Table~\ref{tab:\groupid-main}.}
+
+\textbf{Scope of the evidence.} \todo{State exactly which versions and seeds were run on the practice set and on the secret test (from \texttt{scripts/merge\_runs.py --status}); if fewer than 3 seeds fit in the GPU time we had, say so here and in DEVIATIONS.md.} Practice-set correctness is a keyword rule, which can mark a correct paraphrase as wrong.
+
+\textbf{Deviations from the fixed controls.} One environment change and no change to the model, data, prompt, retriever, budgets or harness: we pinned \texttt{transformers<5}, because version 5 changed \texttt{apply\_chat\_template} so that the fixed \texttt{harness/backends.py} crashed. The memory experiment uses our own knob (\texttt{QA\_M2\_MAX\_FACTS}) inside \texttt{agent/} and is stored under a separate group id.
 
 \section*{Contributions}
 \begin{itemize}[leftmargin=*,nosep]
