@@ -21,7 +21,7 @@
 \newcommand{\traintype}{A1 (QLoRA SFT)}
 \newcommand{\members}{Areej Fahim (i230504), Armish Tauqir (i230786)}
 % ----------------------------------------------------------------------
-\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+\newcommand{\tba}[1]{\textcolor{red}{[TO BE ADDED: #1]}}
 
 \title{QanoonArena: \memtype{} with \traintype{}\\[2pt]\large Group \groupid{}}
 \author{\members}
@@ -49,7 +49,9 @@ $s(f,q)=0.5\,\mathrm{rel}(f,q)+0.2\cdot0.85^{\Delta t}+0.3\,I(f)$, where $\mathr
 raised to at least $0.6$ for section, case, matter, event and correction facts when $q$ refers back (``this section'', ``my matter'') and to $0.7$ for dates on ``when'' and parties on ``who'' questions, and $\Delta t$ is the number of turns since the fact. The best facts (at most 8) are added greedily while they fit the 768-token memory budget, so the lowest-scoring facts are dropped first; they are printed in turn order as one line each. When $q$ refers back or has no subject of its own, the top section/case labels, the matter text and short legal terms of events (with everyday words mapped to corpus words, e.g.\ dog$\to$animal) are added to the BM25 query as \texttt{retrieval\_hint}, and the section/case ids read back are passed as seen documents. Without this hint the fixed retriever only sees the current message and cannot find a section named four turns earlier.
 
 \subsection{Training}
-\todo{Areej: data (built with \texttt{harness.build\_sft\_data} from the 1851 training turns, in the run-time prompt format with the M0 window as MEMORY), leakage-check line, settings (2 epochs, LoRA $r=16$, $\alpha=32$, dropout 0.05, lr $2\times10^{-4}$, max length 2048, seed 13), GPU and time, adapter link and hash. Copy from MODEL\_CARD.md.}
+\textbf{Data.} \texttt{python -m harness.build\_sft\_data} turns the 1851 gold turns of the training split into 1851 examples in exactly the run-time prompt: the fixed system prompt, the BM25 top-5 documents, the earlier turns as MEMORY (in the M0 window format) and the question; the target is the JSON answer \texttt{\{answer, citations, abstain\}} built from the gold record. \texttt{harness.leakage\_check} reported \emph{``OK: no overlap with evaluation questions.''}; no dev, smoke, secret-test or contributed questions were used. 240 examples were longer than the 2048-token limit; we shortened only their retrieved-document text (10\% at a time) until they fit in 2040 tokens, so the target answer, which is the only part the loss sees, is never truncated.
+
+\textbf{Settings.} QLoRA on Qwen3-4B-Instruct-2507 loaded in 4-bit NF4 with double quantisation; LoRA $r=16$, $\alpha=32$, dropout 0.05 on the q/k/v/o and gate/up/down projections; 2 epochs, learning rate $2\times10^{-4}$ (cosine, 3\% warm-up), batch 1 with 8 gradient-accumulation steps (464 optimizer steps), fp16 with gradient checkpointing, loss on the completion only, seed 13. Trainable LoRA weights that loaded as bfloat16 are cast to float32, because the T4 has no bfloat16. Training ran on a Colab T4 (about 28\,s per step); the training loss fell from 1.25 at step 10 to about 0.20 by step 110. Training time, GPU-hours, loss curve, adapter link and hash: \tba{from MODEL\_CARD.md once training finishes}.
 
 \subsection{Citation monitor}
 Policy \emph{repair + drop}. Citation strings are first normalised to corpus ids when the intent is clear (``PPC 379'', ``[TPA-72\#1]'', ``Section 302 PPC''). Any citation that was not among the documents the bot saw in that turn (retrieved or read from memory), or that does not exist, is removed from the answer, and the turn is flagged (\texttt{no\_grounded\_citation}) if nothing remains. We do not block the answer or force an abstention, because that turns correct but badly-cited answers into E7 errors; dropping only raises citation precision and guarantees that every source shown to a user was actually in the prompt. All decisions are written to the \texttt{cite\_check} span of every trace.
@@ -57,64 +59,61 @@ Policy \emph{repair + drop}. Citation strings are first normalised to corpus ids
 \paragraph{Monitoring.} Every turn is traced as a root span with five children (\texttt{memory\_read}, \texttt{retrieve}, \texttt{generate}, \texttt{cite\_check}, \texttt{memory\_write}) recording memory items, retrieved ids and scores, tokens, latency and citation-check actions. A GitHub Actions job runs the 30 smoke conversations with the mock backend on every push, checks that \texttt{harness/} is unchanged and that traces are complete, and fails if the smoke score drops by more than 2 points against \texttt{results/accepted\_smoke.json}; a git pre-push hook runs the same gate with the real model. The dashboard (\texttt{scripts/dashboard.py}) recomputes every metric from \texttt{results/} with the harness scoring and compares the four versions on score, tokens, latency and ungrounded citations (Figure~\ref{fig:\groupid-dash}).
 
 \begin{figure}[h]\centering
-\todo{screenshot goes here: uncomment the next line once report/dashboard\_dev.png exists}
-% \includegraphics[width=\linewidth]{dashboard_dev.png}
-\caption{Dashboard for the four versions on the practice set (mean $\pm$ SD over seeds).}
+\includegraphics[width=\linewidth]{dashboard_dev.png}
+\caption{Dashboard on the practice set (seed 13). The A1 versions are \tba{after their runs}.}
 \label{fig:\groupid-dash}\end{figure}
 
 \section{Results}
 \label{sec:\groupid-results}
 
-Table~\ref{tab:\groupid-main} gives the four versions on the practice set, the mean over the three
-fixed seeds, with 95\% bootstrap confidence intervals over conversations. Paste the rows printed
-by \texttt{python -m harness.summarize --group \groupid{} --split dev --latex}.
+Table~\ref{tab:\groupid-main} gives our versions on the practice set (100 conversations, 241 turns) with 95\% bootstrap confidence intervals over conversations, as printed by \texttt{python -m harness.summarize --group \groupid{} --split dev --latex}. Only seed 13 was run (GPU time; see Limitations and \texttt{DEVIATIONS.md}), so the intervals reflect variation over conversations, not over seeds. On the secret test (371 conversations, 931 turns) M0+A0 and M2+A0 were run with seed 13 and their answers and traces submitted; there are no gold answers, so no scores are shown.
 
 \begin{table}[h]
 \centering\small
-\caption{Four versions of group \groupid{} on the practice set (mean of 3 seeds, 95\% CI).}
+\caption{Versions of group \groupid{} on the practice set (seed 13, 95\% CI over conversations).}
 \label{tab:\groupid-main}
 \begin{tabular}{lcccccr}
 \toprule
 Version & Score & Accuracy & Citation F1 & Abstain F1 & Memory recall & Tokens/turn \\
 \midrule
-M0+A0 & \todo{} & & & & & \\
-Mx+A0 & & & & & & \\
-M0+Ax & & & & & & \\
-Mx+Ax & & & & & & \\
+M0+A0 & 60.57 [53.16, 68.24] & 0.63 [0.54, 0.72] & 0.51 [0.40, 0.62] & 0.58 [0.43, 0.71] & 0.30 [0.16, 0.45] & 1691 \\
+M2+A0 & 89.81 [84.45, 93.96] & 0.84 [0.76, 0.91] & 0.92 [0.86, 0.97] & 0.97 [0.91, 1.00] & 0.82 [0.69, 0.93] & 1404 \\
+M0+A1 & \multicolumn{6}{c}{\tba{run pending}} \\
+M2+A1 & \multicolumn{6}{c}{\tba{run pending}} \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\paragraph{Effects.} Memory effect: \todo{+x.xx [a, b]} points. Training effect: \todo{+x.xx [a, b]}
-points. Interaction: \todo{+x.xx [a, b]} points. \todo{One sentence each: do memory and training add up,
-overlap or interfere?}
+\paragraph{Effects.} Memory effect (M2+A0 $-$ M0+A0): $+29.24$ points; the two 95\% intervals do not overlap. The gain comes almost entirely from the memory-dependent types: accuracy on T3 rises from 0.25 to 0.95 and on T4 from 0.35 to 0.70, while T1, T2 and T5 (single-turn) are identical. It also makes the bot \emph{cheaper}: 1404 instead of 1691 tokens per turn, because three or four fact lines (27 memory tokens per turn) replace the two-turn transcript window (82). Training effect, interaction, and whether memory and training add up, overlap or interfere: \tba{needs the M0+A1 and M2+A1 runs; \texttt{harness.summarize} prints the effects with intervals once all four versions exist}.
 
 \begin{table}[h]
 \centering\small
-\caption{Ablation inside the memory variant: number of facts read back (practice set, A0, mean of 3 seeds).}
+\caption{Ablation inside the memory variant: number of facts read back (practice set, A0, seed 13; the experiment is stored under group id G09X1).}
 \label{tab:\groupid-ablation}
 \begin{tabular}{lccc}
 \toprule
 Setting & Score & Memory recall & Tokens/turn \\
 \midrule
-only the top-scored fact read back (\texttt{QA\_M2\_MAX\_FACTS=1}, M2+A0) & \todo{} & & \\
-at most 8 facts (default, M2+A0) & \todo{} & & \\
+only the top-scored fact read back (\texttt{QA\_M2\_MAX\_FACTS=1}, M2+A0) & 89.53 [84.15, 93.99] & 0.82 & 1394 \\
+at most 8 facts (default, M2+A0) & 89.81 [84.45, 93.96] & 0.82 & 1404 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
+Reading back only the best fact changes the score by $-0.28$ points (well inside both intervals) and saves 38\% of memory tokens (16 vs.\ 27 per turn), but only 10 tokens per turn overall. Three turns change outcome: DEV-T4-0066 becomes correct (with one fact the model is no longer pulled towards a neighbouring section), DEV-T3-0054 becomes an abstention, and DEV-T3-0053 stays correct but its citation precision drops from 0.5 to 0. Because the read score already puts the turn-1 section or matter first, one fact is usually enough on this data; the practice conversations hold only two to four facts, so a larger cap cannot help, and we would expect the cap to matter only on longer conversations with corrections.
+
 \begin{table}[h]
 \centering\small
-\caption{Cost of each version.}
+\caption{Cost of each version (practice set, seed 13). Running one secret-test pass (931 turns) took 2.35\,h (M0+A0) and 2.46\,h (M2+A0) on a Colab T4.}
 \label{tab:\groupid-cost}
 \begin{tabular}{lccc}
 \toprule
 Version & Latency p50 (ms) & Latency p95 (ms) & Training GPU-hours \\
 \midrule
-M0+A0 & & & 0 \\
-Mx+A0 & & & 0 \\
-M0+Ax & & & \\
-Mx+Ax & & & \\
+M0+A0 & 6915 & 16715 & 0 \\
+M2+A0 & 6400 & 16338 & 0 \\
+M0+A1 & \tba{} & \tba{} & \tba{} \\
+M2+A1 & \tba{} & \tba{} & (same adapter) \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -124,40 +123,44 @@ Mx+Ax & & & \\
 
 \begin{table}[h]
 \centering\small
-\caption{Labelled failures per version (codes E1 to E8, from \texttt{ERRORS.csv}).}
+\caption{Labelled failures per version (codes E1 to E8, primary code, from \texttt{ERRORS.csv}; practice set, seed 13). M2+A0 had 18 failed turns; 5 single-turn failures identical to M0+A0's were not relabelled.}
 \label{tab:\groupid-errors}
 \begin{tabular}{lcccccccc}
 \toprule
 Version & E1 & E2 & E3 & E4 & E5 & E6 & E7 & E8 \\
 \midrule
-M0+A0 & & & & & & & & \\
-Mx+Ax & & & & & & & & \\
+M0+A0 (47 failed turns) & 20 & 2 & 7 & 0 & 15 & 1 & 0 & 2 \\
+M2+A0 (13 labelled) & 1 & 5 & 0 & 0 & 7 & 0 & 0 & 0 \\
+M2+A1 & \multicolumn{8}{c}{\tba{run pending}} \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\todo{What the interaction and the failure counts tell you. Then two annotated traces, turn by turn:
-one success and one failure. Quote the memory read/write and the citations from the trace.}
+\textbf{What the failures show.} Without memory, 26 of M0+A0's 47 failures are T3/T4 turns that abstained (secondary code E7) because the gold document was never retrieved. In 19 of them (E1) the section number was still visible in the two-turn window, inside the bot's own earlier reply, but BM25 only sees ``Has this section been amended?''; in 7 (E3) the turn-1 fact had left the window. M2 removes this whole class: it has no E1 or E3 failure on a memory turn, because the fact line \emph{and} the retrieval hint carry the section into turn 4 or 5. What remains is a \emph{reading} problem that memory cannot fix: in 7 M2 failures memory and retrieval were both right, but the model named an older amendment note (E2, 5 turns) or cited a neighbouring section (E5, 2 turns). Single-turn failures are shared by both versions: six T2 answers misread the right judgment (E5), one T1 question missed the gold section in the top 5 (E1), and one T5 question was answered instead of refused (E6). Two T2 answers lost their citation because the model wrote the id glued to the case title (\texttt{SHC-138276] MUHAMMAD ASHRAF \dots}); our checker's repair step did not cut it back to the id and dropped it (E8), which is a fix for our citation monitor. Whether the A1 adapter reduces the E2/E5 reading errors: \tba{after the A1 runs}.
+
+\textbf{Success (DEV-T4-0061, M2+A0).} Turn 1 (``a case note on section 17 of the Pakistan Penal Code, 1860''): \texttt{memory\_write} adds \texttt{section PPC-17} (importance 1.0) and \texttt{act PPC}. Turns 2 and 3 (``keep your answer short'', ``I also need the exact citation'') write nothing. Turn 4 asks ``Has this section been amended? \dots''; \texttt{memory\_read} returns \texttt{section (turn 1): section 17 of the Pakistan Penal Code, 1860 [PPC-17]}, the hint puts PPC-17 first in \texttt{retrieve}, and the answer names the Central Laws (Statute Reform) Ordinance, 1960, citing \texttt{PPC-17} (correct; \texttt{cite\_check} keeps it). M0+A0 on the same turn retrieved five judgments and abstained.
+
+\textbf{Failure (DEV-T4-0069, M2+A0, E2).} Turn 1 names section 18 of the Arms Act, 1878; turn 4 asks for its most recent amendment. \texttt{memory\_read} returns \texttt{section (turn 1): \dots [AA-18]} (61 memory tokens), \texttt{retrieve} returns AA-18 in the first three places, and \texttt{cite\_check} keeps the citation \texttt{AA-18}: every pipeline stage is right. The model, however, answers that the most recent change was the Central Laws (Statute Reform) Ordinance, 1960 (also listing 1981, 1937 and 1964 notes), while the gold note is the substitution by Ordinance 66 of 2001. The failure is in reading a long amendment history, not in memory or retrieval.
 
 \section{Limitations and ethics}
 \textbf{Not legal advice.} The system is a student research prototype. It must not be used to decide whether to file a case, sign a contract or plead to a charge, and every answer carries the starter-code disclaimer.
 
 \textbf{Narrow knowledge.} It knows only seven Acts and a sample of Sindh High Court judgments. It has no Code of Criminal Procedure, no Qanun-e-Shahadat, no family law, no Constitution and no Supreme Court precedent, and it only knows the amendment history stated in the section notes. A user who asks ``can I file an FIR?'' gets at best a partial answer, because the procedure law is missing.
 
-\textbf{Errors a lay user cannot see.} (i) Our citation monitor guarantees that every cited id was \emph{in the prompt}, not that the cited text \emph{supports} the claim: a grounded-looking citation can still be the wrong section (E5). (ii) Retrieval is lexical: everyday wording (``someone took my phone'') often retrieves theft \emph{judgments} rather than PPC~378/379, even though M2 kept the facts correctly (an E1 failure our memory cannot fix). (iii) Fact extraction is rule-based: a correction without a cue word (``It was the 5th.'') adds a new fact without retiring the old one, and an \texttt{event} fact keeps its original wording, so a superseded date can still appear inside it (E4 risk). (iv) The adapter was trained on prompts that use the M0 window as memory, so it never saw M2's fact list during training. \todo{Confirm or reject with the interaction term from Table~\ref{tab:\groupid-main}.}
+\textbf{Errors a lay user cannot see.} (i) Our citation monitor guarantees that every cited id was \emph{in the prompt}, not that the cited text \emph{supports} the claim: a grounded-looking citation can still be the wrong section (E5). (ii) Retrieval is lexical: everyday wording (``someone took my phone'') often retrieves theft \emph{judgments} rather than PPC~378/379, even though M2 kept the facts correctly (an E1 failure our memory cannot fix). (iii) Fact extraction is rule-based: a correction without a cue word (``It was the 5th.'') adds a new fact without retiring the old one, and an \texttt{event} fact keeps its original wording, so a superseded date can still appear inside it (E4 risk). (iv) The adapter was trained on prompts that use the M0 window as memory, so it never saw M2's fact list during training; whether this shows up as a negative interaction: \tba{after the A1 runs}.
 
-\textbf{Scope of the evidence.} \todo{State exactly which versions and seeds were run on the practice set and on the secret test (from \texttt{scripts/merge\_runs.py --status}); if fewer than 3 seeds fit in the GPU time we had, say so here and in DEVIATIONS.md.} Practice-set correctness is a keyword rule, which can mark a correct paraphrase as wrong.
+\textbf{Scope of the evidence.} Free Colab GPU time allowed one seed only: M0+A0 and M2+A0 were run with seed 13 on the practice set and on the secret test, plus the memory experiment on the practice set. Seeds 42 and 2026 were not run, so we cannot report variation over seeds; this is logged in \texttt{DEVIATIONS.md}. The A1 versions: \tba{state which versions and seeds exist once they finish}. Practice-set correctness is a keyword rule, which can mark a correct paraphrase as wrong (e.g.\ DEV-T2-0027 names section 467 but misses the expected ``21'').
 
-\textbf{Deviations from the fixed controls.} One environment change and no change to the model, data, prompt, retriever, budgets or harness: we pinned \texttt{transformers<5}, because version 5 changed \texttt{apply\_chat\_template} so that the fixed \texttt{harness/backends.py} crashed. The memory experiment uses our own knob (\texttt{QA\_M2\_MAX\_FACTS}) inside \texttt{agent/} and is stored under a separate group id.
+\textbf{Deviations from the fixed controls.} No change to the model, prompt, retriever, budgets or harness. (1) We pinned \texttt{transformers<5}, because version 5 changed \texttt{apply\_chat\_template} so that the fixed \texttt{harness/backends.py} crashed. (2) In training, 240 over-long examples had their document text shortened to fit the fixed 2048-token limit, and bfloat16 LoRA weights were cast to float32 for the T4. (3) One seed instead of three. The memory experiment uses our own knob (\texttt{QA\_M2\_MAX\_FACTS}) inside \texttt{agent/} and is stored under a separate group id.
 
 \section*{Contributions}
 \begin{itemize}[leftmargin=*,nosep]
-\item Areej Fahim: \todo{QLoRA SFT training and model card, the M0+A1 and M2+A1 runs, results tables, trace analysis, peer review.}
-\item Armish Tauqir: \todo{M2 fact memory and MEMORY.md, citation checker, automatic test and CI, dashboard and run notebook, the M0+A0 and M2+A0 runs and the memory experiment.}
+\item Areej Fahim (group leader): QLoRA SFT training (fixed the training notebook for the T4) and the model card, the M0+A1 and M2+A1 runs, the peer review of G17's questions, submission.
+\item Armish Tauqir: M2 fact memory and MEMORY.md, citation checker, automatic test and CI, dashboard and run notebooks, the M0+A0 and M2+A0 runs and the memory experiment, ERRORS.csv labelling, Step 1 test questions.
 \end{itemize}
 
 \appendix
 \section{Appendix}
-\todo{Optional: extra tables, prompts by hash, more traces.}
+All runs used prompt hash \texttt{20043fdea53f}, config hash \texttt{f1c935f7080e} and corpus hash \texttt{6e449a2a1669} (from the run manifests in \texttt{results/}). The traces are in \texttt{submission/G09\_traces\_dev.jsonl.gz} and \texttt{submission/G09\_traces\_test.jsonl.gz}, both passing \texttt{harness.trace\_export}.
 
 \end{document}
