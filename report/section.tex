@@ -51,7 +51,7 @@ raised to at least $0.6$ for section, case, matter, event and correction facts w
 \subsection{Training}
 \textbf{Data.} \texttt{python -m harness.build\_sft\_data} turns the 1851 gold turns of the training split into 1851 examples in exactly the run-time prompt: the fixed system prompt, the BM25 top-5 documents, the earlier turns as MEMORY (in the M0 window format) and the question; the target is the JSON answer \texttt{\{answer, citations, abstain\}} built from the gold record. \texttt{harness.leakage\_check} reported \emph{``OK: no overlap with evaluation questions.''}; no dev, smoke, secret-test or contributed questions were used. 240 examples were longer than the 2048-token limit; we shortened only their retrieved-document text (10\% at a time) until they fit in 2040 tokens, so the target answer, which is the only part the loss sees, is never truncated.
 
-\textbf{Settings.} QLoRA on Qwen3-4B-Instruct-2507 loaded in 4-bit NF4 with double quantisation; LoRA $r=16$, $\alpha=32$, dropout 0.05 on the q/k/v/o and gate/up/down projections; 2 epochs, learning rate $2\times10^{-4}$ (cosine, 3\% warm-up), batch 1 with 8 gradient-accumulation steps (464 optimizer steps), fp16 with gradient checkpointing, loss on the completion only, seed 13. Trainable LoRA weights that loaded as bfloat16 are cast to float32, because the T4 has no bfloat16. Training ran on a Colab T4 (about 28\,s per step); the training loss fell from 1.25 at step 10 to about 0.20 by step 110. Training time, GPU-hours, loss curve, adapter link and hash: \tba{from MODEL\_CARD.md once training finishes}.
+\textbf{Settings.} QLoRA on Qwen3-4B-Instruct-2507 loaded in 4-bit NF4 with double quantisation; LoRA $r=16$, $\alpha=32$, dropout 0.05 on the q/k/v/o and gate/up/down projections; 2 epochs, learning rate $2\times10^{-4}$ (cosine, 3\% warm-up), batch 1 with 8 gradient-accumulation steps (464 optimizer steps), fp16 with gradient checkpointing, loss on the completion only, seed 13. Trainable LoRA weights that loaded as bfloat16 are cast to float32, because the T4 has no bfloat16. Free Colab time ran out at step 80, so the adapter used for every A1 run was trained from scratch in one run on a Kaggle T4 (adapter hash \texttt{f927c9279f21}); the training loss fell from 1.25 at step 10 to about 0.20 by step 110, because the targets are short answers in a fixed format. Training time, GPU-hours, loss curve and adapter link: \tba{from the Kaggle \texttt{train\_info.json} and \texttt{sft\_loss.png}}.
 
 \subsection{Citation monitor}
 Policy \emph{repair + drop}. Citation strings are first normalised to corpus ids when the intent is clear (``PPC 379'', ``[TPA-72\#1]'', ``Section 302 PPC''). Any citation that was not among the documents the bot saw in that turn (retrieved or read from memory), or that does not exist, is removed from the answer, and the turn is flagged (\texttt{no\_grounded\_citation}) if nothing remains. We do not block the answer or force an abstention, because that turns correct but badly-cited answers into E7 errors; dropping only raises citation precision and guarantees that every source shown to a user was actually in the prompt. All decisions are written to the \texttt{cite\_check} span of every trace.
@@ -60,31 +60,31 @@ Policy \emph{repair + drop}. Citation strings are first normalised to corpus ids
 
 \begin{figure}[h]\centering
 \includegraphics[width=\linewidth]{dashboard_dev.png}
-\caption{Dashboard on the practice set (seed 13). The A1 versions are \tba{after their runs}.}
+\caption{Dashboard on the practice set: mean $\pm$ standard deviation over seeds 13, 42 and 2026 for all four versions.}
 \label{fig:\groupid-dash}\end{figure}
 
 \section{Results}
 \label{sec:\groupid-results}
 
-Table~\ref{tab:\groupid-main} gives our versions on the practice set (100 conversations, 241 turns) with 95\% bootstrap confidence intervals over conversations, as printed by \texttt{python -m harness.summarize --group \groupid{} --split dev --latex}. Only seed 13 was run (GPU time; see Limitations and \texttt{DEVIATIONS.md}), so the intervals reflect variation over conversations, not over seeds. On the secret test (371 conversations, 931 turns) M0+A0 and M2+A0 were run with seed 13 and their answers and traces submitted; there are no gold answers, so no scores are shown.
+Table~\ref{tab:\groupid-main} gives our versions on the practice set (100 conversations, 241 turns) with 95\% bootstrap confidence intervals over conversations, as printed by \texttt{python -m harness.summarize --group \groupid{} --split dev --latex}. All four versions were run with all three fixed seeds (13, 42, 2026). On the secret test (371 conversations, 931 turns) M0+A0 and M2+A0 were run with seed 13 and their answers and traces submitted; M0+A1 and M2+A1 on the secret test: \tba{run in progress}. There are no gold answers for the secret test, so no scores are shown.
 
 \begin{table}[h]
 \centering\small
-\caption{Versions of group \groupid{} on the practice set (seed 13, 95\% CI over conversations).}
+\caption{Versions of group \groupid{} on the practice set (seeds 13, 42, 2026; 95\% CI from \texttt{harness.summarize}).}
 \label{tab:\groupid-main}
 \begin{tabular}{lcccccr}
 \toprule
 Version & Score & Accuracy & Citation F1 & Abstain F1 & Memory recall & Tokens/turn \\
 \midrule
-M0+A0 & 60.57 [53.16, 68.24] & 0.63 [0.54, 0.72] & 0.51 [0.40, 0.62] & 0.58 [0.43, 0.71] & 0.30 [0.16, 0.45] & 1691 \\
-M2+A0 & 89.81 [84.45, 93.96] & 0.84 [0.76, 0.91] & 0.92 [0.86, 0.97] & 0.97 [0.91, 1.00] & 0.82 [0.69, 0.93] & 1404 \\
-M0+A1 & \multicolumn{6}{c}{\tba{run pending}} \\
-M2+A1 & \multicolumn{6}{c}{\tba{run pending}} \\
+M0+A0 & 61.48 [54.32, 68.60] & 0.64 [0.56, 0.73] & 0.52 [0.41, 0.62] & 0.60 [0.45, 0.73] & 0.31 [0.18, 0.44] & 1696 \\
+M0+A1 & 60.54 [55.25, 65.76] & 0.53 [0.44, 0.63] & 0.50 [0.40, 0.61] & 1.00 [1.00, 1.00] & 0.12 [0.05, 0.20] & 1616 \\
+M2+A0 & 90.19 [85.02, 94.21] & 0.85 [0.77, 0.92] & 0.92 [0.86, 0.97] & 0.97 [0.91, 1.00] & 0.82 [0.69, 0.93] & 1405 \\
+M2+A1 & 84.04 [78.55, 89.55] & 0.77 [0.69, 0.85] & 0.82 [0.74, 0.90] & 1.00 [1.00, 1.00] & 0.72 [0.59, 0.84] & 1375 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\paragraph{Effects.} Memory effect (M2+A0 $-$ M0+A0): $+29.24$ points; the two 95\% intervals do not overlap. The gain comes almost entirely from the memory-dependent types: accuracy on T3 rises from 0.25 to 0.95 and on T4 from 0.35 to 0.70, while T1, T2 and T5 (single-turn) are identical. It also makes the bot \emph{cheaper}: 1404 instead of 1691 tokens per turn, because three or four fact lines (27 memory tokens per turn) replace the two-turn transcript window (82). Training effect, interaction, and whether memory and training add up, overlap or interfere: \tba{needs the M0+A1 and M2+A1 runs; \texttt{harness.summarize} prints the effects with intervals once all four versions exist}.
+\paragraph{Effects.} From \texttt{harness.summarize}: memory effect $+26.23$ points (95\% CI $[+20.00, +31.65]$), training effect $-3.42$ $[-7.44, +0.95]$, interaction $-5.25$ $[-13.08, +2.38]$. Only the memory effect is clearly different from zero. It comes from the memory-dependent types: accuracy on T3 rises from 0.27 to 0.95 and on T4 from 0.35 to 0.70 (mean over seeds), while T1, T2 and T5 are unchanged. Memory also makes the bot \emph{cheaper}: 1405 instead of 1696 tokens per turn, because a few fact lines (27 memory tokens per turn) replace the two-turn window (83). Training does not help. It fixes abstention (abstain F1 1.00 for both A1 versions; M0+A0 wrongly abstained on 60\% of T3/T4 turns, M0+A1 on none), but lowers accuracy on T2 (0.73$\to$0.52) and T4 (0.35$\to$0.12 without memory, 0.70$\to$0.48 with memory). The two components \emph{overlap} rather than add up: A1's one gain, fewer wrong abstentions, is a problem M2 had already solved (M2+A0 abstain F1 0.97), so with memory only A1's losses remain, which gives the negative interaction. M2+A1 is also the least stable version over seeds (84.04 $\pm$ 2.47 against $\pm$ 0.29 for M2+A0).
 
 \begin{table}[h]
 \centering\small
@@ -104,26 +104,28 @@ Reading back only the best fact changes the score by $-0.28$ points (well inside
 
 \begin{table}[h]
 \centering\small
-\caption{Cost of each version (practice set, seed 13). Running one secret-test pass (931 turns) took 2.35\,h (M0+A0) and 2.46\,h (M2+A0) on a Colab T4.}
+\caption{Cost of each version (practice set, mean over the three seeds, from the dashboard). The A0 seed-13 runs used a Colab T4, all other runs a Kaggle T4, so latencies are only roughly comparable. One secret-test pass (931 turns) took 2.35\,h (M0+A0) and 2.46\,h (M2+A0) on a Colab T4.}
 \label{tab:\groupid-cost}
-\begin{tabular}{lccc}
+\begin{tabular}{lcccc}
 \toprule
-Version & Latency p50 (ms) & Latency p95 (ms) & Training GPU-hours \\
+Version & Tokens/turn & Latency p50 (ms) & Latency p95 (ms) & Training GPU-hours \\
 \midrule
-M0+A0 & 6915 & 16715 & 0 \\
-M2+A0 & 6400 & 16338 & 0 \\
-M0+A1 & \tba{} & \tba{} & \tba{} \\
-M2+A1 & \tba{} & \tba{} & (same adapter) \\
+M0+A0 & 1696 & 8036 & 18206 & 0 \\
+M2+A0 & 1405 & 7253 & 18533 & 0 \\
+M0+A1 & 1616 & 8591 & 16344 & \tba{from train\_info.json} \\
+M2+A1 & 1375 & 8446 & 17901 & (same adapter) \\
 \bottomrule
 \end{tabular}
 \end{table}
+
+The A1 versions use fewer tokens because the adapter writes shorter answers (54 against 86 output tokens per turn), but they are slightly slower at p50, because the LoRA adapter is applied on top of the 4-bit model at every step.
 
 \section{Analysis}
 \label{sec:\groupid-analysis}
 
 \begin{table}[h]
 \centering\small
-\caption{Labelled failures per version (codes E1 to E8, primary code, from \texttt{ERRORS.csv}; practice set, seed 13). M2+A0 had 18 failed turns; 5 single-turn failures identical to M0+A0's were not relabelled.}
+\caption{Failures per version (primary code E1 to E8; practice set, seed 13). A0 rows: the 60 labelled turns in \texttt{ERRORS.csv} (M2+A0 had 18 failed turns; 5 single-turn failures identical to M0+A0's were not relabelled). A1 rows: codes suggested by \texttt{scripts/error\_triage.py} for every flagged turn, checked by reading the answers (DEV-T3-0058, suggested ``E4?'', is E5).}
 \label{tab:\groupid-errors}
 \begin{tabular}{lcccccccc}
 \toprule
@@ -131,27 +133,32 @@ Version & E1 & E2 & E3 & E4 & E5 & E6 & E7 & E8 \\
 \midrule
 M0+A0 (47 failed turns) & 20 & 2 & 7 & 0 & 15 & 1 & 0 & 2 \\
 M2+A0 (13 labelled) & 1 & 5 & 0 & 0 & 7 & 0 & 0 & 0 \\
-M2+A1 & \multicolumn{8}{c}{\tba{run pending}} \\
+M0+A1 (50 flagged) & 1 & 3 & 30 & 0 & 16 & 0 & 0 & 0 \\
+M2+A1 (24 flagged) & 1 & 10 & 0 & 0 & 13 & 0 & 0 & 0 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\textbf{What the failures show.} Without memory, 26 of M0+A0's 47 failures are T3/T4 turns that abstained (secondary code E7) because the gold document was never retrieved. In 19 of them (E1) the section number was still visible in the two-turn window, inside the bot's own earlier reply, but BM25 only sees ``Has this section been amended?''; in 7 (E3) the turn-1 fact had left the window. M2 removes this whole class: it has no E1 or E3 failure on a memory turn, because the fact line \emph{and} the retrieval hint carry the section into turn 4 or 5. What remains is a \emph{reading} problem that memory cannot fix: in 7 M2 failures memory and retrieval were both right, but the model named an older amendment note (E2, 5 turns) or cited a neighbouring section (E5, 2 turns). Single-turn failures are shared by both versions: six T2 answers misread the right judgment (E5), one T1 question missed the gold section in the top 5 (E1), and one T5 question was answered instead of refused (E6). Two T2 answers lost their citation because the model wrote the id glued to the case title (\texttt{SHC-138276] MUHAMMAD ASHRAF \dots}); our checker's repair step did not cut it back to the id and dropped it (E8), which is a fix for our citation monitor. Whether the A1 adapter reduces the E2/E5 reading errors: \tba{after the A1 runs}.
+\textbf{What the failures show.} Without memory, 26 of M0+A0's 47 failures are T3/T4 turns that abstained (secondary code E7) because the gold document was never retrieved. In 19 of them (E1) the section number was still visible in the two-turn window, inside the bot's own earlier reply, but BM25 only sees ``Has this section been amended?''; in 7 (E3) the turn-1 fact had left the window. M2 removes this whole class: it has no E1 or E3 failure on a memory turn, because the fact line \emph{and} the retrieval hint carry the section into turn 4 or 5. What remains is a \emph{reading} problem that memory cannot fix: in 7 M2 failures memory and retrieval were both right, but the model named an older amendment note (E2, 5 turns) or cited a neighbouring section (E5, 2 turns). Single-turn failures are shared by both versions: six T2 answers misread the right judgment (E5), one T1 question missed the gold section in the top 5 (E1), and one T5 question was answered instead of refused (E6). Two T2 answers lost their citation because the model wrote the id glued to the case title (\texttt{SHC-138276] MUHAMMAD ASHRAF \dots}); our checker's repair step did not cut it back to the id and dropped it (E8), which is a fix for our citation monitor.
+
+\textbf{What training changed.} The A1 adapter did not reduce the E2/E5 reading errors; it made them more frequent. The SFT targets are the training split's gold answers, which are short templates (``The court considered CPC-11.'', ``The court's decision: dismissed.'', ``Yes. The most recent amendment note for section $N$ of \dots\ reads: \dots''; the T4 template alone is 307 of the 1851 examples). The adapter learned the templates, not the reading: on T2 it names one provision where the judgment lists several (``The court considered PPC-324.'' for DEV-T2-0025, gold 149), and on T4 it fills the amendment template from memorised training notes. In the 10 failed M2+A1 T4 turns the gold section was among the first two retrieved documents every time, yet the answer named the asked section only once; six answers are about ``section 13'' (mostly of the Transfer of Property Act), whatever was asked. Without memory, A1 no longer abstains when the section is lost; it guesses one instead (30 E3 turns, e.g.\ ``Section 361 \dots\ applies'' for seven different T3 matters). These invented ids are where our citation monitor earns its place: over the three seeds it dropped 258 citations from M0+A1 and 106 from M2+A1 (8 from M2+A0) that were not in the prompt, so no ungrounded id reached a user, at the cost of many answers left with no citation.
 
 \textbf{Success (DEV-T4-0061, M2+A0).} Turn 1 (``a case note on section 17 of the Pakistan Penal Code, 1860''): \texttt{memory\_write} adds \texttt{section PPC-17} (importance 1.0) and \texttt{act PPC}. Turns 2 and 3 (``keep your answer short'', ``I also need the exact citation'') write nothing. Turn 4 asks ``Has this section been amended? \dots''; \texttt{memory\_read} returns \texttt{section (turn 1): section 17 of the Pakistan Penal Code, 1860 [PPC-17]}, the hint puts PPC-17 first in \texttt{retrieve}, and the answer names the Central Laws (Statute Reform) Ordinance, 1960, citing \texttt{PPC-17} (correct; \texttt{cite\_check} keeps it). M0+A0 on the same turn retrieved five judgments and abstained.
 
 \textbf{Failure (DEV-T4-0069, M2+A0, E2).} Turn 1 names section 18 of the Arms Act, 1878; turn 4 asks for its most recent amendment. \texttt{memory\_read} returns \texttt{section (turn 1): \dots [AA-18]} (61 memory tokens), \texttt{retrieve} returns AA-18 in the first three places, and \texttt{cite\_check} keeps the citation \texttt{AA-18}: every pipeline stage is right. The model, however, answers that the most recent change was the Central Laws (Statute Reform) Ordinance, 1960 (also listing 1981, 1937 and 1964 notes), while the gold note is the substitution by Ordinance 66 of 2001. The failure is in reading a long amendment history, not in memory or retrieval.
+
+\textbf{Failure caused by training (DEV-T4-0061, M2+A1, E2).} The same conversation as the success above, with the same memory read and the same retrieval (PPC-17 first). The A1 model answers ``Yes. The most recent amendment note for section 13 of the Transfer of Property Act, 1882 reads: Subs.\ by the Federal Adaptation of Laws Order, 1975 \dots'' with no citation: the right format, about the wrong section of the wrong Act.
 
 \section{Limitations and ethics}
 \textbf{Not legal advice.} The system is a student research prototype. It must not be used to decide whether to file a case, sign a contract or plead to a charge, and every answer carries the starter-code disclaimer.
 
 \textbf{Narrow knowledge.} It knows only seven Acts and a sample of Sindh High Court judgments. It has no Code of Criminal Procedure, no Qanun-e-Shahadat, no family law, no Constitution and no Supreme Court precedent, and it only knows the amendment history stated in the section notes. A user who asks ``can I file an FIR?'' gets at best a partial answer, because the procedure law is missing.
 
-\textbf{Errors a lay user cannot see.} (i) Our citation monitor guarantees that every cited id was \emph{in the prompt}, not that the cited text \emph{supports} the claim: a grounded-looking citation can still be the wrong section (E5). (ii) Retrieval is lexical: everyday wording (``someone took my phone'') often retrieves theft \emph{judgments} rather than PPC~378/379, even though M2 kept the facts correctly (an E1 failure our memory cannot fix). (iii) Fact extraction is rule-based: a correction without a cue word (``It was the 5th.'') adds a new fact without retiring the old one, and an \texttt{event} fact keeps its original wording, so a superseded date can still appear inside it (E4 risk). (iv) The adapter was trained on prompts that use the M0 window as memory, so it never saw M2's fact list during training; whether this shows up as a negative interaction: \tba{after the A1 runs}.
+\textbf{Errors a lay user cannot see.} (i) Our citation monitor guarantees that every cited id was \emph{in the prompt}, not that the cited text \emph{supports} the claim: a grounded-looking citation can still be the wrong section (E5). (ii) Retrieval is lexical: everyday wording (``someone took my phone'') often retrieves theft \emph{judgments} rather than PPC~378/379, even though M2 kept the facts correctly (an E1 failure our memory cannot fix). (iii) Fact extraction is rule-based: a correction without a cue word (``It was the 5th.'') adds a new fact without retiring the old one, and an \texttt{event} fact keeps its original wording, so a superseded date can still appear inside it (E4 risk). (iv) A fine-tuned model can answer in a confident, well-formed template that is wrong: our A1 adapter sounds more certain than the base model (it never abstains on an answerable turn) while being less accurate. (v) The adapter was trained on prompts that use the M0 window as memory and never saw M2's fact list. This is not the main cause of the negative interaction: M2+A1 keeps T3 accuracy at 0.95, so the adapter reads the fact lines; its losses are on T2 and T4, which fall by the same amount with or without memory.
 
-\textbf{Scope of the evidence.} Free Colab GPU time allowed one seed only: M0+A0 and M2+A0 were run with seed 13 on the practice set and on the secret test, plus the memory experiment on the practice set. Seeds 42 and 2026 were not run, so we cannot report variation over seeds; this is logged in \texttt{DEVIATIONS.md}. The A1 versions: \tba{state which versions and seeds exist once they finish}. Practice-set correctness is a keyword rule, which can mark a correct paraphrase as wrong (e.g.\ DEV-T2-0027 names section 467 but misses the expected ``21'').
+\textbf{Scope of the evidence.} On the practice set all four versions have all three seeds. The secret test and the memory experiment were run with seed 13 only (GPU time; logged in \texttt{DEVIATIONS.md}). The A1 conclusions rest on one adapter trained with one seed; a different training seed or longer, richer targets could behave differently. Practice-set correctness is a keyword rule, which can mark a correct paraphrase as wrong (e.g.\ DEV-T2-0027 names section 467 but misses the expected ``21'').
 
-\textbf{Deviations from the fixed controls.} No change to the model, prompt, retriever, budgets or harness. (1) We pinned \texttt{transformers<5}, because version 5 changed \texttt{apply\_chat\_template} so that the fixed \texttt{harness/backends.py} crashed. (2) In training, 240 over-long examples had their document text shortened to fit the fixed 2048-token limit, and bfloat16 LoRA weights were cast to float32 for the T4. (3) One seed instead of three. The memory experiment uses our own knob (\texttt{QA\_M2\_MAX\_FACTS}) inside \texttt{agent/} and is stored under a separate group id.
+\textbf{Deviations from the fixed controls.} No change to the model, prompt, retriever, budgets or harness. (1) We pinned \texttt{transformers<5}, because version 5 changed \texttt{apply\_chat\_template} so that the fixed \texttt{harness/backends.py} crashed. (2) In training, 240 over-long examples had their document text shortened to fit the fixed 2048-token limit, and bfloat16 LoRA weights were cast to float32 for the T4. (3) The secret test and the memory experiment use seed 13 only (the practice set has all three seeds). The memory experiment uses our own knob (\texttt{QA\_M2\_MAX\_FACTS}) inside \texttt{agent/} and is stored under a separate group id.
 
 \section*{Contributions}
 \begin{itemize}[leftmargin=*,nosep]
@@ -161,6 +168,6 @@ M2+A1 & \multicolumn{8}{c}{\tba{run pending}} \\
 
 \appendix
 \section{Appendix}
-All runs used prompt hash \texttt{20043fdea53f}, config hash \texttt{f1c935f7080e} and corpus hash \texttt{6e449a2a1669} (from the run manifests in \texttt{results/}). The traces are in \texttt{submission/G09\_traces\_dev.jsonl.gz} and \texttt{submission/G09\_traces\_test.jsonl.gz}, both passing \texttt{harness.trace\_export}.
+All runs used prompt hash \texttt{20043fdea53f}, config hash \texttt{f1c935f7080e} and corpus hash \texttt{6e449a2a1669} (from the run manifests in \texttt{results/}); the A1 runs used adapter hash \texttt{f927c9279f21}. The traces are in \texttt{submission/G09\_traces\_dev.jsonl.gz} and \texttt{submission/G09\_traces\_test.jsonl.gz}, both passing \texttt{harness.trace\_export}.
 
 \end{document}
